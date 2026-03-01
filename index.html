@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistem Scan 1 Kode 1 Baris</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<style>
+body{
+    font-family: Arial;
+    margin:0;
+    padding:15px;
+    background:#f4f4f4;
+}
+
+h2{
+    text-align:center;
+}
+
+/* Supaya HP tidak berdampingan */
+.container{
+    display:block;
+}
+
+/* Kamera */
+.camera-panel{
+    width:100%;
+    display:flex;
+    justify-content:flex-end;
+    align-items:flex-start;
+    gap:15px;
+}
+
+.scanner-group{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+}    
+
+@media(max-width:600px){
+    .camera-panel{
+        flex-direction:column;
+        align-items:stretch;
+    }
+    .scan-btn{
+        width:100%;
+        margin:5px 0;
+    }
+    table, th, td{
+        font-size:12px;
+    }
+}
+
+#perluScanner,
+#dikirimScanner,
+#returnScanner{
+    width:100%;
+    max-height:200px;
+    overflow:hidden;
+    margin-bottom:10px;
+}
+
+/* TABEL */
+table{
+    width:100%;
+    border-collapse:collapse;
+    background:white;
+    margin-top:15px;
+}
+
+th, td{
+    border:1px solid #ddd;
+    padding:8px;
+    text-align:center;
+    font-size:14px;
+}
+
+th{
+    background:#007bff;
+    color:white;
+}
+
+button{
+    padding:10px;
+    width:100%;
+    margin-bottom:10px;
+    font-size:14px;
+}
+
+.scan-btn{
+    padding:6px 12px;
+    width:auto;
+    margin:5px;
+    font-size:13px;
+    background:#28a745;
+    color:#fff;
+    border:none;
+    border-radius:4px;
+    cursor:pointer;
+}
+
+.scan-btn:hover{
+    background:#218838;
+}
+
+.scan-btn:active{
+    background:#1e7e34;
+}
+
+.camera-icon{
+    cursor:pointer;
+    font-size:24px;
+    user-select:none;
+}
+
+.camera-icon:hover{
+    opacity:0.7;
+}
+
+.product-image{
+    max-width:100px;
+    max-height:100px;
+    cursor:pointer;
+}
+
+.modal{
+    display:none;
+    position:fixed;
+    z-index:1000;
+    left:0;
+    top:0;
+    width:100%;
+    height:100%;
+    background-color:rgba(0,0,0,0.8);
+}
+
+.modal-content{
+    margin:auto;
+    display:block;
+    width:80%;
+    max-width:600px;
+    top:50%;
+    position:relative;
+    transform:translateY(-50%);
+}
+
+.modal-image{
+    width:100%;
+    height:auto;
+}
+
+.close{
+    position:absolute;
+    top:20px;
+    right:30px;
+    color:#f1f1f1;
+    font-size:28px;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+.close:hover{
+    color:#bbb;
+}
+
+.camera-btn{
+    background:#17a2b8;
+    color:white;
+    padding:5px 10px;
+    border:none;
+    cursor:pointer;
+    margin-right:5px;
+}
+
+.camera-btn:hover{
+    background:#138496;
+}
+
+.nav-btn{
+    background:transparent;
+    border:none;
+    font-size:18px;
+    cursor:pointer;
+    padding:0 10px;
+    color:#333;
+}
+
+.nav-btn:hover{
+    color:#000;
+}
+
+</style>
+</head>
+
+<body>
+
+<h2>Sistem Scan 1 Kode 1 Baris</h2>
+
+<div class="container">
+
+<input type="file" id="imageInput" accept="image/*" style="display:none;">
+<input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;">
+
+<!-- Modal untuk zoom gambar -->
+<div id="imageModal" class="modal">
+    <span class="close" onclick="closeModal()">&times;</span>
+    <img class="modal-content modal-image" id="modalImage">
+</div>
+
+<div class="camera-panel">
+    <div class="scanner-group">
+        <button class="scan-btn" onclick="addManual()" style="background:#ff9800;">+ Tambah Manual</button>
+    </div>
+    <div class="scanner-group">
+        <button class="scan-btn" onclick="startScanner('perlu')">Scan Perlu Dikirim</button>
+        <div id="perluScanner"></div>
+    </div>
+
+
+
+<div class="scanner-group">
+        <button class="scan-btn" onclick="startScanner('dikirim')">Scan Dikirim</button>
+        <div id="dikirimScanner"></div>
+    </div>
+
+<div class="scanner-group">
+        <button class="scan-btn" onclick="startScanner('return')">Scan Return</button>
+        <div id="returnScanner"></div>
+    </div>
+    <div class="scanner-group">
+        <button class="scan-btn" onclick="startScanner('search')">Scan Pencarian</button>
+        <div id="searchScanner"></div>
+        <div id="searchResult" style="margin-top:5px; font-weight:bold;"></div>
+    </div>
+</div>
+
+<!-- navigasi bulan/tahun (ditempatkan di bawah scan) -->
+<div style="margin:15px 0; text-align:center; font-size:16px; font-weight:bold;">
+    <button onclick="prevMonth()" class="nav-btn">&lt;</button>
+    <span id="monthYearLabel"></span>
+    <button onclick="nextMonth()" class="nav-btn">&gt;</button>
+</div>
+
+<table>
+<thead>
+<tr>
+<th>NO</th>
+<th>Kamera Produk</th>
+<th>Tanggal</th>
+<th>Perlu</th>
+<th>Dikirim</th>
+<th>Return</th>
+<th>Aksi</th>
+</tr>
+</thead>
+<tbody id="tableBody"></tbody>
+</table>
+
+</div>
+
+<script>
+
+let dataBarang = {};
+let selectedDate = new Date(); // current month/year
+let searchCode = null;
+
+function clearSearch(){
+    searchCode = null;
+    document.getElementById('searchResult').innerText = '';
+    renderTable();
+}
+
+function debugData(){
+    console.log("Data saat ini:", dataBarang);
+    alert("Cek console browser (F12) untuk melihat semua data. Lihat apakah nomor 2 memiliki property 'image'.");
+}
+
+function fixItem2(){
+    // jika item #2 ada tapi gambarnya tidak muncul
+    if(dataBarang["2"]){
+        console.log("Item 2 before fix:", dataBarang["2"]);
+        // pastikan struktur lengkap
+        if(!dataBarang["2"].image){
+            dataBarang["2"].image = null;
+        }
+        saveData();
+        renderTable();
+        alert("Item nomor 2 sudah diperbaiki. Silakan ambil/upload gambar lagi.");
+    } else {
+        alert("Item nomor 2 tidak ditemukan di data.");
+    }
+}
+
+
+function formatMonthYear(date){
+    const options = { month: 'long', year: 'numeric' };
+    return date.toLocaleDateString('id-ID', options);
+}
+
+function updateMonthLabel(){
+    document.getElementById('monthYearLabel').textContent = formatMonthYear(selectedDate);
+}
+
+function prevMonth(){
+    selectedDate.setMonth(selectedDate.getMonth() - 1);
+    updateMonthLabel();
+    renderTable();
+}
+
+function nextMonth(){
+    selectedDate.setMonth(selectedDate.getMonth() + 1);
+    updateMonthLabel();
+    renderTable();
+}
+
+
+function saveData(){
+    localStorage.setItem("dataBarang", JSON.stringify(dataBarang));
+}
+
+function loadData(){
+    const saved = localStorage.getItem("dataBarang");
+    if(saved){
+        dataBarang = JSON.parse(saved);
+        renderTable();
+    }
+}
+
+function clearData(){
+    if(confirm("Yakin ingin menghapus semua data?")){
+        dataBarang = {};
+        localStorage.removeItem("dataBarang");
+        renderTable();
+    }
+}
+
+function deleteItem(kode){
+    if(confirm("Yakin ingin menghapus data produk: " + kode + "?")){
+        delete dataBarang[kode];
+        saveData();
+        renderTable();
+    }
+}
+
+function editTanggal(kode){
+    let item = dataBarang[kode];
+    if(!item) return;
+    
+    let newTanggal = prompt("Edit Tanggal (format: DD/MM/YYYY):", item.tanggal || '');
+    if(newTanggal !== null && newTanggal !== ''){
+        // Validasi format tanggal
+        let dateRegex = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
+        if(dateRegex.test(newTanggal)){
+            item.tanggal = newTanggal;
+            saveData();
+            renderTable();
+        } else {
+            alert("Format tanggal tidak valid! Gunakan format: DD/MM/YYYY");
+        }
+    }
+}
+
+function zoomImage(imageSrc){
+    const modal = document.getElementById("imageModal");
+    const modalImg = document.getElementById("modalImage");
+    modal.style.display = "block";
+    modalImg.src = imageSrc;
+}
+
+function closeModal(){
+    const modal = document.getElementById("imageModal");
+    modal.style.display = "none";
+}
+
+// Tutup modal saat klik di luar gambar
+document.addEventListener('click', function(e){
+    const modal = document.getElementById("imageModal");
+    if(e.target === modal){
+        closeModal();
+    }
+});
+
+function editItem(kode){
+    let item = dataBarang[kode];
+    if(!item) return;
+    
+    let newKode = prompt("Edit Kode Produk:", kode);
+    if(newKode && newKode !== kode){
+        if(dataBarang[newKode]){
+            alert("Kode sudah ada!");
+            return;
+        }
+        dataBarang[newKode] = dataBarang[kode];
+        delete dataBarang[kode];
+    }
+    
+    let perlu = prompt("Edit Barcode Perlu:", item.perlu);
+    if(perlu !== null) item.perlu = perlu || '';
+    
+    let dikirim = prompt("Edit Barcode Dikirim:", item.dikirim);
+    if(dikirim !== null) item.dikirim = dikirim || '';
+    
+    let returns = prompt("Edit Barcode Return:", item.return);
+    if(returns !== null) item.return = returns || '';
+    
+    let choice = confirm("Ingin mengubah foto produk?\n\nOK = Ubah Foto\nCancel = Tidak");
+    if(choice){
+        clickCamera(newKode || kode);
+    }
+    
+    saveData();
+    renderTable();
+}
+
+function playBeep(){
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+    
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    
+    oscillator.frequency.value = 800; // Frekuensi suara
+    oscillator.type = "sine";
+    
+    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+    
+    oscillator.start(audioContext.currentTime);
+    oscillator.stop(audioContext.currentTime + 0.1);
+}
+
+function renderTable(){
+    const tbody = document.getElementById("tableBody");
+    tbody.innerHTML = "";
+    let no = 1;
+
+    const month = selectedDate.getMonth() + 1;
+    const year = selectedDate.getFullYear();
+
+    // collect filtered keys
+    let filteredKeys = [];
+    for(let kode in dataBarang){
+        let item = dataBarang[kode];
+        if(searchCode){
+            if(kode === searchCode){
+                filteredKeys.push(kode);
+            }
+        } else {
+            if(item.tanggal){
+                let parts = item.tanggal.split('/');
+                let itemMonth = parseInt(parts[1], 10);
+                let itemYear = parseInt(parts[2], 10);
+                if(itemMonth === month && itemYear === year){
+                    filteredKeys.push(kode);
+                }
+            }
+        }
+    }
+
+    for(let kode of filteredKeys){
+        let item = dataBarang[kode];
+        let cameraContent;
+        
+        if(item.image){
+            cameraContent = `<img src="${item.image}" class="product-image" onclick="zoomImage('${item.image}')" title="Klik untuk zoom">`;
+        } else {
+            cameraContent = `<button onclick="clickCamera('${kode}')" class="camera-btn" title="Upload Gambar dari Galery">Upload Gambar</button>`;
+        }
+
+        tbody.innerHTML += `
+        <tr>
+            <td>${no++}</td>
+            <td>${cameraContent}</td>
+            <td style="cursor:pointer; color: #007bff;" onclick="editTanggal('${kode}')" title="Klik untuk edit">${item.tanggal || '-'}</td>
+            <td>${item.perlu}</td>
+            <td>${item.dikirim}</td>
+            <td>${item.return}</td>
+            <td>
+                <button onclick="editItem('${kode}')" style="background: #007bff; color: white; padding: 5px 10px; margin-right: 5px; border: none; cursor: pointer;">✏️ Edit</button>
+                <button onclick="deleteItem('${kode}')" style="background: #dc3545; color: white; padding: 5px 10px; border: none; cursor: pointer;">🗑️ Hapus</button>
+            </td>
+        </tr>
+        `;
+    }
+}
+
+function updateStatus(kode, tipe){
+
+    if(!dataBarang[kode]){
+        let today = new Date();
+        let tanggal = today.getDate().toString().padStart(2, '0') + '/' + 
+                      (today.getMonth() + 1).toString().padStart(2, '0') + '/' + 
+                      today.getFullYear();
+        
+        dataBarang[kode] = {
+            perlu: '',
+            dikirim: '',
+            return: '',
+            image: null,
+            tanggal: tanggal
+        };
+    }
+
+    if(tipe === 'perlu'){
+        dataBarang[kode].perlu = kode;
+    } else if(tipe === 'dikirim'){
+        dataBarang[kode].dikirim = kode;
+    } else if(tipe === 'return'){
+        dataBarang[kode].return = kode;
+    }
+
+    playBeep();
+    saveData();
+    renderTable();
+}
+
+function clickCamera(kode){
+
+    if(!dataBarang[kode]){
+        let today = new Date();
+        let tanggal = today.getDate().toString().padStart(2, '0') + '/' +
+                      (today.getMonth() + 1).toString().padStart(2, '0') + '/' +
+                      today.getFullYear();
+
+        dataBarang[kode] = {
+            perlu: '',
+            dikirim: '',
+            return: '',
+            image: null,
+            tanggal: tanggal
+        };
+    }
+
+    const imageInput = document.getElementById("imageInput");
+    imageInput.onchange = null;
+
+    imageInput.onchange = function(e){
+        let file = e.target.files[0];
+        if(!file) return;
+
+        const img = new Image();
+        const reader = new FileReader();
+
+        reader.onload = function(event){
+            img.src = event.target.result;
+        };
+
+        img.onload = function(){
+
+            // 🔹 ukuran kecil (hemat storage)
+            const MAX_WIDTH = 400;
+
+            let scale = MAX_WIDTH / img.width;
+            let canvas = document.createElement("canvas");
+            canvas.width = MAX_WIDTH;
+            canvas.height = img.height * scale;
+
+            let ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+            // 🔹 kompres JPEG
+            const compressed = canvas.toDataURL("image/jpeg", 0.6);
+
+            dataBarang[kode].image = compressed;
+
+            saveData();
+            renderTable();
+        };
+
+        reader.readAsDataURL(file);
+        imageInput.value = '';
+    };
+
+    imageInput.click();
+}
+
+function addManual(){
+    let kode = prompt("Masukkan Kode Produk:");
+    if(!kode || kode.trim() === '') return;
+    
+    if(dataBarang[kode]){
+        alert("Kode sudah ada!");
+        return;
+    }
+    
+    let today = new Date();
+    let tanggal = today.getDate().toString().padStart(2, '0') + '/' +
+                  (today.getMonth() + 1).toString().padStart(2, '0') + '/' +
+                  today.getFullYear();
+    
+    dataBarang[kode] = {
+        perlu: '',
+        dikirim: '',
+        return: '',
+        image: null,
+        tanggal: tanggal
+    };
+    
+    saveData();
+    renderTable();
+    
+    let addPhoto = confirm("Tambahkan foto untuk " + kode + "?");
+    if(addPhoto){
+        clickCamera(kode);
+    }
+}
+
+function startScanner(tipe){
+    const scannerId = tipe + "Scanner";
+    const html5QrCode = new Html5Qrcode(scannerId);
+
+    html5QrCode.start(
+        { facingMode: "environment" },
+        {
+            fps: 10,
+            qrbox: { width: 220, height: 100 } // lebih kecil & cocok barcode panjang
+        },
+        (decodedText) => {
+            if(tipe === 'search'){
+                searchCode = decodedText;
+                const found = dataBarang[searchCode];
+                let msg = found ? "Ditemukan: " + searchCode : "Tidak ditemukan: " + searchCode;
+                document.getElementById('searchResult').innerHTML = msg + " <button onclick=\"clearSearch()\" style=\"font-size:12px;margin-left:5px;\">Clear</button>";
+                renderTable();
+            } else {
+                updateStatus(decodedText, tipe);
+            }
+            html5QrCode.stop();
+            document.getElementById(scannerId).innerHTML = "";
+        },
+        () => {}
+    ).catch(err => {
+        alert("Kamera gagal: " + err);
+    });
+}
+
+// Load data saat halaman pertama kali dibuka
+window.addEventListener('DOMContentLoaded', function(){
+    loadData();
+    updateMonthLabel();
+});
+
+</script>
+
+</body>
+</html>
